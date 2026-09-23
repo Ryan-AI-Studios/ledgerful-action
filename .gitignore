@@ -35,3 +35,6 @@ AGENTS.md
 # Temporary output
 output/
 *.tmp
+# Agent instruction symlink (.claude -> .agents). No trailing slash: a symlink
+# is not a directory, so `.claude/` does not match it.
+.claude

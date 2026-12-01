@@ -59,9 +59,9 @@ jobs:
         # https://github.com/Ryan-AI-Studios/ledgerful-action (main).
         uses: Ryan-AI-Studios/ledgerful-action@2142ced7092a9b3e41cb842255272df979ed4b87
         with:
-          ledgerful-version: v0.2.14
-          # checksum for ledgerful-x86_64-unknown-linux-gnu.tar.gz (v0.2.14); substitute for other OS/arch
-          ledgerful-checksum: 2b1ac064a2db39b17c0dda4a88505930f91a8ab69af00cd8c42225c1bda8f9f1
+          ledgerful-version: v0.2.19
+          # checksum for ledgerful-x86_64-unknown-linux-gnu.tar.gz (v0.2.19); substitute for other OS/arch
+          ledgerful-checksum: 5401d38773e0411e1625bb8a37a00cd2aa14d8f3272b2a5c5a79dd4a1a228739
         env:
           LEDGERFUL_NO_NETWORK: "1"   # assert the engine made no network call during the scan
 
@@ -125,7 +125,7 @@ jobs:
 
 | input | required | default | description |
 | --- | --- | --- | --- |
-| `ledgerful-version` | no | `v0.2.14` | pinned engine release version |
+| `ledgerful-version` | no | `v0.2.19` | pinned engine release version |
 | `ledgerful-checksum` | yes | — | SHA-256 of the release archive (.tar.gz/.zip) for the runner OS/arch; required in Workflow A |
 | `github-token` | no | `${{ github.token }}` | token used to authenticate the release download in Workflow A and to post the comment / check-run in Workflow B |
 | `fail-on` | no | — | optional `low`/`medium`/`high` threshold that fails the **job** when set; check-run stays `success`/`neutral` from `riskLevel` (high is neutral) |

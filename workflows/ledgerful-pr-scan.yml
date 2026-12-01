@@ -36,7 +36,7 @@ jobs:
         id: ledgerful-scan
         # No mutable release tag yet — pin the full commit SHA from
         # https://github.com/Ryan-AI-Studios/ledgerful-action (main).
-        uses: Ryan-AI-Studios/ledgerful-action@2142ced7092a9b3e41cb842255272df979ed4b87
+        uses: Ryan-AI-Studios/ledgerful-action@4c0f512b013caa89a49127075119e8bbb349649e
         with:
           ledgerful-version: v0.2.19
           ledgerful-checksum: 5401d38773e0411e1625bb8a37a00cd2aa14d8f3272b2a5c5a79dd4a1a228739

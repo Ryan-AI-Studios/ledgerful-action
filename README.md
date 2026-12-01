@@ -57,7 +57,7 @@ jobs:
       - name: Run Ledgerful PR risk scan
         # No mutable release tag yet — pin the full commit SHA from
         # https://github.com/Ryan-AI-Studios/ledgerful-action (main).
-        uses: Ryan-AI-Studios/ledgerful-action@2142ced7092a9b3e41cb842255272df979ed4b87
+        uses: Ryan-AI-Studios/ledgerful-action@4c0f512b013caa89a49127075119e8bbb349649e
         with:
           ledgerful-version: v0.2.19
           # checksum for ledgerful-x86_64-unknown-linux-gnu.tar.gz (v0.2.19); substitute for other OS/arch
@@ -107,7 +107,7 @@ jobs:
       - name: Post risk summary
         # No mutable release tag yet — pin the full commit SHA from
         # https://github.com/Ryan-AI-Studios/ledgerful-action (main).
-        uses: Ryan-AI-Studios/ledgerful-action@2142ced7092a9b3e41cb842255272df979ed4b87
+        uses: Ryan-AI-Studios/ledgerful-action@4c0f512b013caa89a49127075119e8bbb349649e
         with:
           github-token: ${{ github.token }}
           report-path: ledgerful-pr-report.json

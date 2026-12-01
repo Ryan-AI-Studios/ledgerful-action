@@ -4,6 +4,11 @@
 
 ### Changed
 
+- **Default engine pin v0.2.19:** `action.yml` default `ledgerful-version`,
+  README Workflow A sample, `workflows/ledgerful-pr-scan.yml`, and CI smoke-scan
+  pin published **v0.2.19** with Linux gnu sidecar checksum
+  `5401d38773e0411e1625bb8a37a00cd2aa14d8f3272b2a5c5a79dd4a1a228739`.
+
 - **Default engine pin v0.2.14:** `action.yml` default `ledgerful-version`,
   README Workflow A sample, `workflows/ledgerful-pr-scan.yml`, and CI smoke-scan
   pin published **v0.2.14** with Linux gnu sidecar checksum

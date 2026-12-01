@@ -20,6 +20,11 @@ import {
 
 export const COMMENT_ANCHOR = "<!-- ledgerful-action:pr-comment -->";
 
+/** Exhaustiveness guard for discriminated unions: compiles only when the value is `never`. */
+function assertNever(value: never): never {
+  throw new Error(`Unhandled status: ${String(value)}`);
+}
+
 /** Render-time cap on riskReasons / analysisWarnings lines shown (parse caps are higher). */
 const MAX_RENDER_STRING_ARRAY = 50;
 
@@ -210,7 +215,7 @@ function renderTestGapsSection(gaps: TestGapsReport | undefined): string {
     default: {
       // Exhaustiveness guard; validateTestGaps rejects unknown statuses.
       const _exhaustive: never = gaps.status;
-      void _exhaustive;
+      assertNever(_exhaustive);
       section += "Structural test mapping status unknown.\n\n";
       break;
     }
@@ -337,7 +342,7 @@ function renderAffectedFlowsSection(
     default: {
       // Exhaustiveness guard; validateAffectedFlows rejects unknown statuses.
       const _exhaustive: never = flows.status;
-      void _exhaustive;
+      assertNever(_exhaustive);
       section += "Affected HTTP flows status unknown.\n\n";
       break;
     }

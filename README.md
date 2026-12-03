@@ -126,9 +126,10 @@ jobs:
 | input | required | default | description |
 | --- | --- | --- | --- |
 | `ledgerful-version` | no | `v0.2.19` | pinned engine release version |
-| `ledgerful-checksum` | yes | — | SHA-256 of the release archive (.tar.gz/.zip) for the runner OS/arch; required in Workflow A |
+| `ledgerful-checksum` | yes | - | SHA-256 of the release archive (.tar.gz/.zip) for the runner OS/arch; required in Workflow A and declared `required: true` in `action.yml` (it is not used by Workflow B) |
 | `github-token` | no | `${{ github.token }}` | token used to authenticate the release download in Workflow A and to post the comment / check-run in Workflow B |
-| `fail-on` | no | — | optional `low`/`medium`/`high` threshold that fails the **job** when set; check-run stays `success`/`neutral` from `riskLevel` (high is neutral) |
+| `report-path` | no | `ledgerful-pr-report.json` | where Workflow A writes the JSON report; also surfaced as the `report-path` output |
+| `fail-on` | no | - | optional `low`/`medium`/`high` threshold that fails the **job** when set; check-run stays `success`/`neutral` from `riskLevel` (high is neutral) |
 
 ## Action outputs
 
@@ -156,20 +157,27 @@ jobs:
 For ephemeral hosted runners, add an `actions/cache` step before the scan step, keyed on the pinned
 version + checksum. `@actions/tool-cache` already provides runner-local persistence via
 `RUNNER_TOOL_CACHE` (sufficient for self-hosted runners); `actions/cache` is only needed when
-runners are ephemeral AND you want to avoid re-downloading across runs. The cache path must target
-the tool-cache directory for the pinned version, e.g.:
+runners are ephemeral AND you want to avoid re-downloading across runs. The cache path must be the
+tool-cache directory for the pinned version. `src/download.ts` caches as
+`tc.find("ledgerful-<version>-<asset>", "<version>-<checksum>")`, so the resolved directory is
+`<tool_cache>/ledgerful-<version>-<asset>/<version>-<checksum>/<arch>`:
 
 ```yaml
       - name: Cache Ledgerful binary (optional, cross-run persistence)
         uses: actions/cache@<pinned-sha>
         with:
-          path: ${{ runner.tool_cache }}/ledgerful/<version>/<arch>
+          path: ${{ runner.tool_cache }}/ledgerful-<version>-<asset>/<version>-<checksum>/${{ runner.arch }}
           key: ledgerful-<version>-<checksum>-${{ runner.os }}-${{ runner.arch }}
 ```
 
+`<asset>` is the release archive name for the runner OS/arch (for example
+`ledgerful-x86_64-pc-windows-msvc.zip`) and `<checksum>` is the full 64-character SHA-256 from
+`ledgerful-checksum`, which is what the cache version is keyed on.
+
 ## Why `fetch-depth: 0` is required
 
-`actions/checkout@v4` defaults to `fetch-depth: 1` (tip only). Without the base commit in the
+`actions/checkout` defaults to `fetch-depth: 1` (tip only) — the pinned checkout in the snippet above
+is no different, which is why it sets `fetch-depth: 0`. Without the base commit in the
 runner's object DB, `ledgerful scan --pr <base>...<head>` can't compute the diff and the engine
 emits a clear, actionable error: *"base commit not found — set `fetch-depth: 0`."* The README
 snippet above already sets it. Do not remove it.

@@ -55,15 +55,16 @@ jobs:
       # binary persistence on ephemeral hosted runners (tool-cache already provides
       # runner-local persistence via RUNNER_TOOL_CACHE; see "Optional cross-run binary cache" below).
       - name: Run Ledgerful PR risk scan
-        # No mutable release tag yet — pin the full commit SHA from
+        # No mutable release tag yet - pin the full commit SHA from
         # https://github.com/Ryan-AI-Studios/ledgerful-action (main).
         uses: Ryan-AI-Studios/ledgerful-action@4c0f512b013caa89a49127075119e8bbb349649e
         with:
           ledgerful-version: v0.2.19
           # checksum for ledgerful-x86_64-unknown-linux-gnu.tar.gz (v0.2.19); substitute for other OS/arch
           ledgerful-checksum: 5401d38773e0411e1625bb8a37a00cd2aa14d8f3272b2a5c5a79dd4a1a228739
-        env:
-          LEDGERFUL_NO_NETWORK: "1"   # assert the engine made no network call during the scan
+          # The engine always runs offline: src/run.ts sets
+          # LEDGERFUL_NO_NETWORK=1 on the child process. Do not add it here -
+          # a step-level env only reaches the Action's own Node process.
 
       - name: Upload JSON report
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -115,8 +116,15 @@ jobs:
 
 > **Pinning notes:** first-party Actions (`actions/checkout`, `actions/upload-artifact`,
 > `actions/download-artifact`) are SHA-pinned to the versions shown. Pin `ledgerful-action` to a
-> **full 40-char commit SHA** (`@<40-char-sha>`) — there is no mutable release tag yet. Take the
+> **full 40-char commit SHA** (`@<40-char-sha>`) - there is no mutable release tag yet. Take the
 > SHA from https://github.com/Ryan-AI-Studios/ledgerful-action (main) of the commit you want.
+
+> **Every line in the Workflow A example is verified, not illustrative.** Rechecked on 2026-12-03:
+> `4c0f512` is the `v0.2.19` default-engine pin and is an ancestor of `main`; the
+> `ledgerful-checksum` value equals the published `ledgerful-x86_64-unknown-linux-gnu.tar.gz.sha256`
+> for that release; `actions/checkout` is pinned with `fetch-depth: 0`, which `scan --pr` requires;
+> and the scan step takes **no `env:` block** because the engine's offline mode is set by the Action
+> itself, not by the caller.
 
 > Workflow B runs in the **base-repo context** with a write token and **never executes PR code.**
 > Workflow A is read-only and receives no secrets. Fork PRs get no secrets and no write token.

@@ -59,9 +59,9 @@ jobs:
         # https://github.com/Ryan-AI-Studios/ledgerful-action (main).
         uses: Ryan-AI-Studios/ledgerful-action@4c0f512b013caa89a49127075119e8bbb349649e
         with:
-          ledgerful-version: v0.2.19
-          # checksum for ledgerful-x86_64-unknown-linux-gnu.tar.gz (v0.2.19); substitute for other OS/arch
-          ledgerful-checksum: 5401d38773e0411e1625bb8a37a00cd2aa14d8f3272b2a5c5a79dd4a1a228739
+          ledgerful-version: v0.2.20
+          # checksum for ledgerful-x86_64-unknown-linux-gnu.tar.gz (v0.2.20); substitute for other OS/arch
+          ledgerful-checksum: f37bb0dc5309fa521a19393df8c830b2e502c5f89b392b7c2ef2a629e462ab39
           # The engine always runs offline: src/run.ts sets
           # LEDGERFUL_NO_NETWORK=1 on the child process. Do not add it here -
           # a step-level env only reaches the Action's own Node process.
@@ -133,7 +133,7 @@ jobs:
 
 | input | required | default | description |
 | --- | --- | --- | --- |
-| `ledgerful-version` | no | `v0.2.19` | pinned engine release version |
+| `ledgerful-version` | no | `v0.2.20` | pinned engine release version |
 | `ledgerful-checksum` | yes | - | SHA-256 of the release archive (.tar.gz/.zip) for the runner OS/arch; required in Workflow A and declared `required: true` in `action.yml` (it is not used by Workflow B) |
 | `github-token` | no | `${{ github.token }}` | token used to authenticate the release download in Workflow A and to post the comment / check-run in Workflow B |
 | `report-path` | no | `ledgerful-pr-report.json` | where Workflow A writes the JSON report; also surfaced as the `report-path` output |

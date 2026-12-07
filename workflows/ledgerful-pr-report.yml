@@ -37,7 +37,7 @@ jobs:
       - name: Post risk summary
         # No mutable release tag yet — pin the full commit SHA from
         # https://github.com/Ryan-AI-Studios/ledgerful-action (main).
-        uses: Ryan-AI-Studios/ledgerful-action@4c0f512b013caa89a49127075119e8bbb349649e
+        uses: Ryan-AI-Studios/ledgerful-action@b3c17207f6dbb0e90e02f8398c240f41a20e1add
         with:
           github-token: ${{ github.token }}
           report-path: ledgerful-pr-report.json

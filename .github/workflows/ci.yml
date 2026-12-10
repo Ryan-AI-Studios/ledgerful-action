@@ -20,15 +20,6 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run build
-      - name: Record generated action bundle
-        run: sha256sum dist/index.js
-      - name: Upload generated action bundle
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: action-dist-${{ github.event.pull_request.head.sha }}
-          path: dist/index.js
-          if-no-files-found: error
-          retention-days: 1
       - name: Verify dist is fresh
         run: |
           git diff --exit-code -- dist/ || (echo "dist/index.js is stale — run 'npm run build' and commit the result" && exit 1)

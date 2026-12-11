@@ -1,0 +1,71 @@
+name: Report ownership dist proof
+
+on:
+  push:
+    branches: [proof/report-ownership-dist]
+
+permissions:
+  contents: read
+
+jobs:
+  build-proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "24"
+          cache: "npm"
+      - name: Build, test and record exact dist output
+        shell: bash
+        run: |
+          set -euo pipefail
+          source_commit=28912c3e3f9267bba0d3ba414e7afd3a072d33e9
+          source_tree=051fb1ac868825369ed217d7b548a0c6fcec370e
+          expected_dist=dist/index.js
+          test "$(git rev-parse HEAD^)" = "$source_commit"
+          test "$(git rev-parse "$source_commit^{tree}")" = "$source_tree"
+          test "$(git diff-tree --no-commit-id --name-status -r HEAD)" = $'A\t.github/workflows/report-ownership-dist-proof.yml'
+          test -z "$(git status --porcelain --untracked-files=all)"
+          test "$(git ls-tree -r --name-only "$source_tree" -- dist)" = "$expected_dist"
+
+          output="$RUNNER_TEMP/report-ownership-dist"
+          mkdir -p "$output/dist" "$output/logs"
+          lock_sha="$(sha256sum package-lock.json | cut -d' ' -f1)"
+          node_version="$(node --version)"
+          npm_version="$(npm --version)"
+          npm ci 2>&1 | tee "$output/logs/npm-ci.log"
+          npm run lint 2>&1 | tee "$output/logs/npm-lint.log"
+          npm run build 2>&1 | tee "$output/logs/npm-build.log"
+          npm test 2>&1 | tee "$output/logs/npm-test.log"
+
+          test "$(git status --porcelain --untracked-files=all)" = " M $expected_dist"
+          test "$(find dist -mindepth 1 -print)" = "$expected_dist"
+          test -f "$expected_dist" && test ! -L "$expected_dist"
+          test "$(sha256sum package-lock.json | cut -d' ' -f1)" = "$lock_sha"
+          cp -- "$expected_dist" "$output/$expected_dist"
+          dist_sha="$(sha256sum "$output/$expected_dist" | cut -d' ' -f1)"
+          jq -n \
+            --arg source_commit "$source_commit" --arg source_tree "$source_tree" \
+            --arg proof_commit "$GITHUB_SHA" --arg node "$node_version" --arg npm "$npm_version" \
+            --arg lock_sha "$lock_sha" --arg dist_path "$expected_dist" --arg dist_sha "$dist_sha" \
+            '{source_commit: $source_commit, source_tree: $source_tree, proof_commit: $proof_commit,
+              node: $node, npm: $npm, lock: {path: "package-lock.json", sha256: $lock_sha},
+              dist: [{path: $dist_path, sha256: $dist_sha}]}' > "$output/manifest.json"
+      - name: Upload the verified dist and build evidence
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: report-ownership-dist-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/report-ownership-dist/dist/index.js
+            ${{ runner.temp }}/report-ownership-dist/manifest.json
+            ${{ runner.temp }}/report-ownership-dist/logs/npm-ci.log
+            ${{ runner.temp }}/report-ownership-dist/logs/npm-lint.log
+            ${{ runner.temp }}/report-ownership-dist/logs/npm-build.log
+            ${{ runner.temp }}/report-ownership-dist/logs/npm-test.log
+          if-no-files-found: error
+          retention-days: 3

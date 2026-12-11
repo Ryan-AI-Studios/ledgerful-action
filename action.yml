@@ -17,6 +17,10 @@ inputs:
     description: GITHUB_TOKEN used to authenticate the release download in Workflow A and to post the PR comment / check-run in Workflow B. Workflow A should run with permissions contents read only; Workflow B uses pull-requests write + checks write.
     required: false
     default: ${{ github.token }}
+  actions-token-reference:
+    description: Reserved for the runner's built-in GitHub Actions token context. Leave this input at its default.
+    required: false
+    default: ${{ github.token }}
   report-path:
     description: Path to the JSON report file. Workflow A writes it; Workflow B reads it (relative to GITHUB_WORKSPACE).
     required: false

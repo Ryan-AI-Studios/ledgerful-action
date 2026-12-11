@@ -96,10 +96,9 @@ export function resolvePrNumberFromEvent(): number | undefined {
   return undefined;
 }
 
-async function runWorkflowA(): Promise<void> {
+async function runWorkflowA(githubToken: string): Promise<void> {
   const version = core.getInput("ledgerful-version", { required: true });
   const checksum = core.getInput("ledgerful-checksum", { required: true });
-  const githubToken = core.getInput("github-token");
 
   const binaryPath = await installLedgerful(version, checksum, githubToken);
 
@@ -173,8 +172,7 @@ function resolveReportPath(): string {
   return absolute;
 }
 
-async function runWorkflowB(): Promise<void> {
-  const token = core.getInput("github-token", { required: true });
+async function runWorkflowB(token: string, actionsToken: string): Promise<void> {
   const reportPath = resolveReportPath();
 
   const raw = fs.readFileSync(reportPath, "utf8");
@@ -185,6 +183,7 @@ async function runWorkflowB(): Promise<void> {
 
   await postSummary({
     token,
+    usesActionsToken: token === actionsToken,
     report,
     reportPath,
     artifactUrl: getArtifactUrlFromWorkflowRun(),
@@ -193,21 +192,34 @@ async function runWorkflowB(): Promise<void> {
 }
 
 async function run(): Promise<void> {
-  if (isWorkflowB()) {
-    core.info("Running in Workflow B mode (workflow_run) — posting report.");
-    await runWorkflowB();
-  } else {
-    core.info("Running in Workflow A mode (scan) — executing engine offline.");
-    await runWorkflowA();
+  const workflowB = isWorkflowB();
+  const token = core.getInput("github-token", { required: workflowB });
+  const actionsToken = core.getInput("actions-token-reference");
+  const secrets = [...new Set([token, actionsToken].filter(Boolean))]
+    .sort((a, b) => b.length - a.length);
+  for (const secret of secrets) {
+    core.setSecret(secret);
+  }
+
+  try {
+    if (workflowB) {
+      core.info("Running in Workflow B mode (workflow_run) — posting report.");
+      await runWorkflowB(token, actionsToken);
+    } else {
+      core.info("Running in Workflow A mode (scan) — executing engine offline.");
+      await runWorkflowA(token);
+    }
+  } catch (err: unknown) {
+    let message = err instanceof Error ? err.message : String(err);
+    for (const secret of secrets) {
+      message = message.replaceAll(secret, "[REDACTED]");
+    }
+    throw new Error(message);
   }
 }
 
 run().catch((err: unknown) => {
-  if (err instanceof Error) {
-    core.setFailed(err.message);
-  } else {
-    core.setFailed(String(err));
-  }
+  core.setFailed(err instanceof Error ? err.message : "Ledgerful action failed.");
 });
 
 export { run, getArtifactUrlFromWorkflowRun };

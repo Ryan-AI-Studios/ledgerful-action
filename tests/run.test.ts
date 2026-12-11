@@ -14,6 +14,37 @@ vi.mock("@actions/exec", () => {
 const mockedExec = vi.mocked(exec);
 
 describe("runScan", () => {
+  it("excludes reserved token inputs from the offline engine environment", async () => {
+    const tokenInputs = [
+      "INPUT_GITHUB-TOKEN",
+      "INPUT_GITHUB_TOKEN",
+      "INPUT_ACTIONS-TOKEN-REFERENCE",
+      "input_actions_token_reference",
+    ];
+    for (const name of tokenInputs) {
+      vi.stubEnv(name, "fixture-token");
+    }
+    vi.stubEnv("LEDGERFUL_FIXTURE_ENV", "preserved");
+    mockedExec.mockResolvedValueOnce(1);
+    try {
+      await expect(runScan({
+        binaryPath: "/tmp/ledgerful",
+        baseRef: "base",
+        headRef: "head",
+        outputPath: "never-written.json",
+        cwd: "/tmp",
+      })).rejects.toThrow(/ledgerful scan failed/);
+
+      const env = mockedExec.mock.lastCall?.[2]?.env;
+      for (const name of tokenInputs) {
+        expect(env).not.toHaveProperty(name);
+      }
+      expect(env).toMatchObject({ LEDGERFUL_FIXTURE_ENV: "preserved", LEDGERFUL_NO_NETWORK: "1" });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("parses a valid scan output", async () => {
     const stdout = JSON.stringify({
       schemaVersion: 1,

@@ -22,12 +22,18 @@ export async function runScan(options: ScanOptions): Promise<PrScanReport> {
   let stdout = "";
   let stderr = "";
 
+  const env: Record<string, string> = {};
+  for (const [name, value] of Object.entries(process.env)) {
+    const input = name.toUpperCase().replaceAll("-", "_");
+    if (value !== undefined && input !== "INPUT_GITHUB_TOKEN" && input !== "INPUT_ACTIONS_TOKEN_REFERENCE") {
+      env[name] = value;
+    }
+  }
+  env.LEDGERFUL_NO_NETWORK = "1";
+
   const exitCode = await exec(binaryPath, args, {
     cwd,
-    env: {
-      ...process.env,
-      LEDGERFUL_NO_NETWORK: "1",
-    },
+    env,
     listeners: {
       stdout: (data: Buffer) => {
         stdout += data.toString("utf8");

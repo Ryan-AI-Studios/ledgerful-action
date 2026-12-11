@@ -43,6 +43,7 @@ vi.mock("@actions/core", async () => {
     getInput: vi.fn(),
     setOutput: vi.fn(),
     setFailed: vi.fn(),
+    setSecret: vi.fn(),
     info: vi.fn(),
   };
 });
@@ -135,6 +136,24 @@ describe("resolveReportPath", () => {
 
     fs.rmSync(workspace, { recursive: true, force: true });
   });
+});
+
+it("masks both token inputs before use and redacts them from failure diagnostics", async () => {
+  const supplied = "sentinel-supplied-token";
+  const builtIn = "sentinel-built-in-token";
+  const download = await import("../src/download.js");
+  vi.mocked(core.getInput).mockImplementation((name) => {
+    if (name === "github-token") return supplied;
+    if (name === "actions-token-reference") return builtIn;
+    return "fixture-value";
+  });
+  vi.mocked(download.installLedgerful).mockImplementationOnce(async () => {
+    expect(core.setSecret).toHaveBeenCalledWith(supplied);
+    expect(core.setSecret).toHaveBeenCalledWith(builtIn);
+    throw new Error(`Acquisition failed for ${supplied} and ${builtIn}.`);
+  });
+
+  await expect(runModule.run()).rejects.toThrow("Acquisition failed for [REDACTED] and [REDACTED].");
 });
 
 describe("getArtifactUrlFromWorkflowRun", () => {

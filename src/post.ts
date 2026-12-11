@@ -18,6 +18,7 @@ import {
 
 export interface PostContext {
   token: string;
+  usesActionsToken?: boolean;
   report: PrScanReport;
   reportPath: string;
   artifactUrl?: string;
@@ -41,6 +42,26 @@ export interface GitHubPayload {
 
 type Octokit = ReturnType<typeof github.getOctokit>;
 
+const ACTIONS_APP_ID = 15368;
+const ACTIONS_BOT_USER_ID = 41898282;
+const MAX_COMMENT_PAGES = 50;
+
+function isActionsApp(app: { id: number; slug?: string | null } | null | undefined): boolean {
+  return app?.id === ACTIONS_APP_ID && app.slug === "github-actions";
+}
+
+async function authenticatedUserId(octokit: Octokit): Promise<number | undefined> {
+  try {
+    const { data: user } = await octokit.rest.users.getAuthenticated();
+    if (user.type === "User") {
+      return user.id;
+    }
+  } catch {
+    // Installation tokens cannot resolve a signed-in user. Unknown identity is create-only.
+  }
+  return undefined;
+}
+
 export async function postSummary(context: PostContext): Promise<void> {
   const { token, report, reportPath, artifactUrl, checkRunName } = context;
 
@@ -62,8 +83,14 @@ export async function postSummary(context: PostContext): Promise<void> {
     repo,
   );
 
+  const usesActionsToken = context.usesActionsToken === true;
+  const userId = usesActionsToken ? ACTIONS_BOT_USER_ID : await authenticatedUserId(octokit);
+  if (!usesActionsToken) {
+    core.info("Using a custom token. Check runs are create-only; comment updates require an authenticated user.");
+  }
+
   const body = renderSummary(report, artifactUrl);
-  await upsertComment(octokit, repo, pullRequestNumber, body);
+  await upsertComment(octokit, repo, pullRequestNumber, body, userId, usesActionsToken);
 
   const headSha = await resolveHeadSha(octokit, repo, typedPayload, pullRequestNumber);
   if (headSha) {
@@ -74,6 +101,7 @@ export async function postSummary(context: PostContext): Promise<void> {
       checkRunName,
       report,
       reportPath,
+      usesActionsToken,
     );
   } else {
     core.warning("Could not resolve head SHA for check-run; skipping check-run update.");
@@ -199,22 +227,43 @@ async function upsertComment(
   repo: { owner: string; repo: string },
   pullRequestNumber: number,
   body: string,
+  userId: number | undefined,
+  usesActionsToken: boolean,
 ): Promise<void> {
-  const { data: comments } = await octokit.rest.issues.listComments({
-    ...repo,
-    issue_number: pullRequestNumber,
-  });
-  const existing = comments.find((c) =>
-    c.body?.includes(COMMENT_ANCHOR),
-  );
+  let existingId: number | undefined;
+  if (userId !== undefined) {
+    let pageCount = 0;
+    for await (const page of octokit.paginate.iterator(octokit.rest.issues.listComments, {
+      ...repo,
+      issue_number: pullRequestNumber,
+      per_page: 100,
+    })) {
+      for (const comment of page.data) {
+        if (
+          comment.body?.startsWith(COMMENT_ANCHOR) &&
+          comment.user?.id === userId &&
+          (usesActionsToken
+            ? isActionsApp(comment.performed_via_github_app)
+            : comment.performed_via_github_app == null) &&
+          (existingId === undefined || comment.id < existingId)
+        ) {
+          existingId = comment.id;
+        }
+      }
+      pageCount += 1;
+      if (pageCount === MAX_COMMENT_PAGES && /rel="next"/.test(page.headers.link ?? "")) {
+        throw new Error("GitHub comment listing exceeds the 50-page ownership lookup limit.");
+      }
+    }
+  }
 
-  if (existing) {
+  if (existingId !== undefined) {
     await octokit.rest.issues.updateComment({
       ...repo,
-      comment_id: existing.id,
+      comment_id: existingId,
       body,
     });
-    core.info(`Updated existing Ledgerful comment ${String(existing.id)}`);
+    core.info(`Updated existing Ledgerful comment ${String(existingId)}`);
   } else {
     await octokit.rest.issues.createComment({
       ...repo,
@@ -285,13 +334,18 @@ async function upsertCheckRun(
   checkRunName: string,
   report: PrScanReport,
   reportPath: string,
+  usesActionsToken: boolean,
 ): Promise<void> {
-  const { data: existingRuns } = await octokit.rest.checks.listForRef({
-    ...repo,
-    ref: headSha,
-    check_name: checkRunName,
-  });
-  const existing = existingRuns.check_runs.at(0);
+  const existing = usesActionsToken ? (
+    await octokit.rest.checks.listForRef({
+      ...repo,
+      ref: headSha,
+      check_name: checkRunName,
+      app_id: ACTIONS_APP_ID,
+    })
+  ).data.check_runs.find((run) =>
+    run.name === checkRunName && run.head_sha === headSha && isActionsApp(run.app),
+  ) : undefined;
 
   const summary = renderCheckRunSummary(report);
   const text = fs.existsSync(reportPath)

@@ -4,10 +4,20 @@ import { postSummary, riskLevelConclusion } from "../src/post.js";
 import type { PrScanReport } from "../src/schema.js";
 
 const sampleReport = sample as unknown as PrScanReport;
+const actionsApp = { id: 15368, slug: "github-actions" };
+const actionsUser = { id: 41898282 };
+const otherApp = { id: 999, slug: "other-app" };
+const anchor = "<!-- ledgerful-action:pr-comment -->";
+const check = { name: "Ledgerful PR Risk Report", head_sha: "head-sha-abc" };
 
 function createOctokit(
-  comments: { id: number; body?: string }[] = [],
-  checkRuns: { id: number }[] = [],
+  comments: Array<{
+    id: number;
+    body?: string;
+    user?: { id: number };
+    performed_via_github_app?: typeof actionsApp;
+  }> = [],
+  checkRuns: Array<{ id: number; name: string; head_sha: string; app: typeof actionsApp }> = [],
   associatedPrs: Array<{
     number: number;
     state: string;
@@ -15,6 +25,7 @@ function createOctokit(
   }> = [],
 ) {
   const rest = {
+    users: { getAuthenticated: vi.fn().mockRejectedValue(new Error("no authenticated user")) },
     issues: {
       listComments: vi.fn().mockResolvedValue({ data: comments }),
       createComment: vi.fn().mockResolvedValue({ data: { id: 1 } }),
@@ -36,7 +47,10 @@ function createOctokit(
       }),
     },
   };
-  return { rest };
+  const iterator = vi.fn(async function* () {
+    yield { data: comments, headers: {} };
+  });
+  return { rest, paginate: { iterator } };
 }
 
 vi.mock("@actions/github", async () => {
@@ -125,15 +139,24 @@ describe("postSummary", () => {
     );
   });
 
-  it("updates an existing comment", async () => {
-    const octokit = createOctokit(
-      [{ id: 99, body: "<!-- ledgerful-action:pr-comment --> old" }],
-      [],
-    ) as unknown as ReturnType<typeof github.getOctokit>;
+  it("updates the anchored comment owned by the built-in Actions identity", async () => {
+    const mock = createOctokit();
+    mock.paginate.iterator.mockImplementationOnce(async function* () {
+      yield { data: [
+        { id: 97, body: anchor, user: { id: 10 }, performed_via_github_app: actionsApp },
+        { id: 98, body: anchor, user: actionsUser, performed_via_github_app: otherApp },
+      ], headers: { link: '<https://example.com/comments?page=2>; rel="next"' } };
+      yield { data: [
+        { id: 100, body: anchor, user: actionsUser, performed_via_github_app: actionsApp },
+        { id: 99, body: anchor, user: actionsUser, performed_via_github_app: actionsApp },
+      ], headers: {} };
+    });
+    const octokit = mock as unknown as ReturnType<typeof github.getOctokit>;
     vi.mocked(github.getOctokit).mockReturnValue(octokit);
 
     await postSummary({
       token: "token",
+      usesActionsToken: true,
       report: sampleReport,
       reportPath: "ledgerful-pr-report.json",
       checkRunName: "Ledgerful PR Risk Report",
@@ -145,12 +168,45 @@ describe("postSummary", () => {
     expect(octokit.rest.issues.createComment).not.toHaveBeenCalled();
   });
 
-  it("updates an existing check-run", async () => {
-    const octokit = createOctokit([], [{ id: 55 }]) as unknown as ReturnType<typeof github.getOctokit>;
+  it("makes no writes when comment pagination exceeds the ownership lookup bound", async () => {
+    const mock = createOctokit();
+    let pagesRead = 0;
+    mock.paginate.iterator.mockImplementationOnce(async function* () {
+      for (let page = 0; page < 51; page += 1) {
+        pagesRead += 1;
+        yield { data: [], headers: { link: '<https://example.com/comments>; rel="next"' } };
+      }
+    });
+    vi.mocked(github.getOctokit).mockReturnValue(
+      mock as unknown as ReturnType<typeof github.getOctokit>,
+    );
+
+    await expect(postSummary({
+      token: "token",
+      usesActionsToken: true,
+      report: sampleReport,
+      reportPath: "ledgerful-pr-report.json",
+      checkRunName: check.name,
+    })).rejects.toThrow(/ownership lookup limit/);
+
+    expect(pagesRead).toBe(50);
+    expect(mock.rest.issues.updateComment).not.toHaveBeenCalled();
+    expect(mock.rest.issues.createComment).not.toHaveBeenCalled();
+    expect(mock.rest.checks.update).not.toHaveBeenCalled();
+    expect(mock.rest.checks.create).not.toHaveBeenCalled();
+  });
+
+  it("updates the exact check run owned by the built-in Actions app", async () => {
+    const octokit = createOctokit([], [
+      { ...check, id: 53, app: otherApp },
+      { ...check, id: 54, app: actionsApp, head_sha: "other-sha" },
+      { ...check, id: 55, app: actionsApp },
+    ]) as unknown as ReturnType<typeof github.getOctokit>;
     vi.mocked(github.getOctokit).mockReturnValue(octokit);
 
     await postSummary({
       token: "token",
+      usesActionsToken: true,
       report: sampleReport,
       reportPath: "ledgerful-pr-report.json",
       checkRunName: "Ledgerful PR Risk Report",
@@ -163,12 +219,17 @@ describe("postSummary", () => {
   });
 
   it("post_high_report_updates_neutral_check", async () => {
-    const octokit = createOctokit([], [{ id: 55 }]) as unknown as ReturnType<typeof github.getOctokit>;
+    const octokit = createOctokit([], [
+      { ...check, id: 53, app: otherApp },
+      { ...check, id: 54, app: actionsApp, head_sha: "other-sha" },
+      { ...check, id: 55, app: actionsApp },
+    ]) as unknown as ReturnType<typeof github.getOctokit>;
     vi.mocked(github.getOctokit).mockReturnValue(octokit);
     const highReport = { ...sampleReport, riskLevel: "high" as const };
 
     await postSummary({
       token: "token",
+      usesActionsToken: true,
       report: highReport,
       reportPath: "ledgerful-pr-report.json",
       checkRunName: "Ledgerful PR Risk Report",
@@ -178,6 +239,51 @@ describe("postSummary", () => {
       expect.objectContaining({ check_run_id: 55, conclusion: "neutral" }),
     );
     expect(octokit.rest.checks.create).not.toHaveBeenCalled();
+  });
+
+  it("creates new reports when the custom token identity cannot be verified", async () => {
+    const octokit = createOctokit(
+      [{ id: 99, body: anchor, user: actionsUser, performed_via_github_app: actionsApp }],
+      [{ ...check, id: 55, app: actionsApp }],
+    ) as unknown as ReturnType<typeof github.getOctokit>;
+    vi.mocked(github.getOctokit).mockReturnValue(octokit);
+
+    await postSummary({
+      token: "custom",
+      report: sampleReport,
+      reportPath: "ledgerful-pr-report.json",
+      checkRunName: check.name,
+    });
+
+    expect(octokit.rest.issues.updateComment).not.toHaveBeenCalled();
+    expect(octokit.rest.checks.update).not.toHaveBeenCalled();
+    expect(octokit.rest.issues.createComment).toHaveBeenCalledOnce();
+    expect(octokit.rest.checks.create).toHaveBeenCalledOnce();
+  });
+
+  it("lets an authenticated custom-token user update a directly authored comment", async () => {
+    const user = { id: 123, type: "User" };
+    const mock = createOctokit([
+      { id: 97, body: anchor, user: { id: 10 } },
+      { id: 98, body: anchor, user, performed_via_github_app: otherApp },
+      { id: 99, body: anchor, user },
+    ], [{ ...check, id: 55, app: actionsApp }]);
+    mock.rest.users.getAuthenticated.mockResolvedValueOnce({ data: user });
+    const octokit = mock as unknown as ReturnType<typeof github.getOctokit>;
+    vi.mocked(github.getOctokit).mockReturnValue(octokit);
+
+    await postSummary({
+      token: "custom",
+      report: sampleReport,
+      reportPath: "ledgerful-pr-report.json",
+      checkRunName: check.name,
+    });
+
+    expect(octokit.rest.issues.updateComment).toHaveBeenCalledWith(
+      expect.objectContaining({ comment_id: 99 }),
+    );
+    expect(octokit.rest.checks.update).not.toHaveBeenCalled();
+    expect(octokit.rest.checks.create).toHaveBeenCalledOnce();
   });
 
   it("throws when token is missing", async () => {

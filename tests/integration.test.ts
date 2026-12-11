@@ -10,6 +10,7 @@ const adversarialReport = adversarial as unknown as PrScanReport;
 
 function createOctokit(comments: { id: number; body?: string }[] = [], checkRuns: { id: number }[] = []) {
   const rest = {
+    users: { getAuthenticated: vi.fn().mockRejectedValue(new Error("no authenticated user")) },
     issues: {
       listComments: vi.fn().mockResolvedValue({ data: comments }),
       createComment: vi.fn().mockResolvedValue({ data: { id: 1 } }),

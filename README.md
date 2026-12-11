@@ -139,6 +139,8 @@ jobs:
 | `report-path` | no | `ledgerful-pr-report.json` | where Workflow A writes the JSON report; also surfaced as the `report-path` output |
 | `fail-on` | no | - | optional `low`/`medium`/`high` threshold that fails the **job** when set; check-run stays `success`/`neutral` from `riskLevel` (high is neutral) |
 
+With the workflow's built-in token, Workflow B updates matching Ledgerful comments and check runs owned by GitHub Actions. With a custom token, it updates comments only when GitHub identifies the authenticated user as the direct comment author. Custom-token checks and comments with unverified ownership are created as new records. Leave the reserved `actions-token-reference` input at its default.
+
 ## Action outputs
 
 | output | description |

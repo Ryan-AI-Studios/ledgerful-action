@@ -1,5 +1,6 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { StringDecoder } from "node:string_decoder";
 import * as core from "@actions/core";
 import { exec } from "@actions/exec";
 import type { PrScanReport } from "./schema.js";
@@ -21,6 +22,8 @@ export async function runScan(options: ScanOptions): Promise<PrScanReport> {
 
   let stdout = "";
   let stderr = "";
+  const stdoutDecoder = new StringDecoder("utf8");
+  const stderrDecoder = new StringDecoder("utf8");
 
   const env: Record<string, string> = {};
   for (const [name, value] of Object.entries(process.env)) {
@@ -36,14 +39,16 @@ export async function runScan(options: ScanOptions): Promise<PrScanReport> {
     env,
     listeners: {
       stdout: (data: Buffer) => {
-        stdout += data.toString("utf8");
+        stdout += stdoutDecoder.write(data);
       },
       stderr: (data: Buffer) => {
-        stderr += data.toString("utf8");
+        stderr += stderrDecoder.write(data);
       },
     },
     ignoreReturnCode: true,
   });
+  stdout += stdoutDecoder.end();
+  stderr += stderrDecoder.end();
 
   if (exitCode !== 0) {
     const detail = stderr.trim() || stdout.trim();

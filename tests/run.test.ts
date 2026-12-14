@@ -45,8 +45,9 @@ describe("runScan", () => {
     }
   });
 
-  it("parses a valid scan output", async () => {
-    const stdout = JSON.stringify({
+  it("preserves UTF-8 paths in the parsed and saved report across stdout chunks", async () => {
+    const changedPath = "src/caf\u00e9.rs";
+    const stdout = Buffer.from(JSON.stringify({
       schemaVersion: 1,
       generatedAt: "2026-01-01T00:00:00Z",
       baseRef: "main",
@@ -54,37 +55,47 @@ describe("runScan", () => {
       headHash: "abc",
       branchName: "feature/x",
       treeClean: true,
-      changeCount: 0,
-      changes: [],
+      changeCount: 1,
+      changes: [{ path: changedPath, changeType: "modified" }],
       riskLevel: "low",
       riskReasons: [],
       analysisWarnings: [],
-    });
+    }));
+    const split = stdout.indexOf("\u00e9") + 1;
 
     mockedExec.mockImplementation(async (_cmd, _args, options) => {
-      options?.listeners?.stdout?.(Buffer.from(stdout));
+      options?.listeners?.stdout?.(stdout.subarray(0, split));
+      options?.listeners?.stdout?.(stdout.subarray(split));
       return 0;
     });
 
-    const outputPath = path.join(os.tmpdir(), `ledgerful-run-${Date.now()}.json`);
-    const report = await runScan({
-      binaryPath: "/tmp/ledgerful",
-      baseRef: "main",
-      headRef: "HEAD",
-      outputPath,
-      cwd: "/tmp",
-    });
+    const outputDir = fs.mkdtempSync(path.join(os.tmpdir(), "ledgerful-run-"));
+    const outputPath = path.join(outputDir, "report.json");
+    try {
+      const report = await runScan({
+        binaryPath: "/tmp/ledgerful",
+        baseRef: "main",
+        headRef: "HEAD",
+        outputPath,
+        cwd: "/tmp",
+      });
 
-    expect(report.riskLevel).toBe("low");
-    expect(fs.existsSync(outputPath)).toBe(true);
-    fs.unlinkSync(outputPath);
+      expect(report.riskLevel).toBe("low");
+      expect(report.changes[0]?.path).toBe(changedPath);
+      expect(fs.readFileSync(outputPath)).toEqual(stdout);
+    } finally {
+      fs.rmSync(outputPath, { force: true });
+      fs.rmdirSync(outputDir);
+    }
   });
 
-  it("throws on non-zero exit", async () => {
+  it("preserves UTF-8 in a non-zero exit diagnostic across stderr chunks", async () => {
+    const detail = "base commit not found for caf\u00e9; set fetch-depth: 0";
+    const stderr = Buffer.from(detail);
+    const split = stderr.indexOf("\u00e9") + 1;
     mockedExec.mockImplementation(async (_cmd, _args, options) => {
-      options?.listeners?.stderr?.(
-        Buffer.from("base commit not found; set fetch-depth: 0"),
-      );
+      options?.listeners?.stderr?.(stderr.subarray(0, split));
+      options?.listeners?.stderr?.(stderr.subarray(split));
       return 1;
     });
 
@@ -96,7 +107,7 @@ describe("runScan", () => {
         outputPath: path.join(os.tmpdir(), `ledgerful-run-fail-${Date.now()}.json`),
         cwd: "/tmp",
       }),
-    ).rejects.toThrow(/fetch-depth: 0/);
+    ).rejects.toThrow(detail);
   });
 
   it("passes adversarial refs as argument-array values (no shell interpolation)", async () => {

@@ -6,8 +6,8 @@ service. Your code and token never leave your runner.
 
 > **Same engine in your runner, no server.** This Action downloads a checksum-pinned Ledgerful
 > release, runs `ledgerful scan --pr <base>...<head> --format json` **offline** in the runner, and
-> posts a summary via `GITHUB_TOKEN`. The engine has no network code — the network call lives in
-> this Action wrapper, never in the binary. That is why the surface can be "the same engine you
+> posts a summary via `GITHUB_TOKEN`. The engine runs with its network access switched off
+> (`LEDGERFUL_NO_NETWORK=1`); only this Action wrapper makes network calls. That is why the surface can be "the same engine you
 > run locally."
 >
 > **Workflow A token note:** Workflow A may receive a read-only `GITHUB_TOKEN` (the default
@@ -59,9 +59,9 @@ jobs:
         # https://github.com/Ryan-AI-Studios/ledgerful-action (main).
         uses: Ryan-AI-Studios/ledgerful-action@d8edf2bb3ab8e06d8a2b9d5c95e19298f0a30ae8
         with:
-          ledgerful-version: v0.2.20
-          # checksum for ledgerful-x86_64-unknown-linux-gnu.tar.gz (v0.2.20); substitute for other OS/arch
-          ledgerful-checksum: f37bb0dc5309fa521a19393df8c830b2e502c5f89b392b7c2ef2a629e462ab39
+          ledgerful-version: v0.2.26
+          # checksum for ledgerful-x86_64-unknown-linux-gnu.tar.gz (v0.2.26); substitute for other OS/arch
+          ledgerful-checksum: 215445978824f1a56a68de7128afd513a2e593e7e743174b8e6dd2429ffb47b5
           # The engine always runs offline: src/run.ts sets
           # LEDGERFUL_NO_NETWORK=1 on the child process. Do not add it here -
           # a step-level env only reaches the Action's own Node process.
@@ -119,12 +119,9 @@ jobs:
 > **full 40-char commit SHA** (`@<40-char-sha>`) - there is no mutable release tag yet. Take the
 > SHA from https://github.com/Ryan-AI-Studios/ledgerful-action (main) of the commit you want.
 
-> **Every line in the Workflow A example is verified, not illustrative.** Rechecked on 2026-12-07:
-> `b3c1720` is the `v0.2.20` default-engine pin and is an ancestor of `main`; the
-> `ledgerful-checksum` value equals the published `ledgerful-x86_64-unknown-linux-gnu.tar.gz.sha256`
-> for that release; `actions/checkout` is pinned with `fetch-depth: 0`, which `scan --pr` requires;
-> and the scan step takes **no `env:` block** because the engine's offline mode is set by the Action
-> itself, not by the caller.
+> Checked on 2026-12-24: the `ledgerful-checksum` in the example is the published checksum of
+> `ledgerful-x86_64-unknown-linux-gnu.tar.gz` for `v0.2.26`. `scan --pr` needs `fetch-depth: 0`. The
+> scan step needs no `env:` block, because the Action itself runs the engine offline.
 
 > Workflow B runs in the **base-repo context** with a write token and **never executes PR code.**
 > Workflow A is read-only and receives no secrets. Fork PRs get no secrets and no write token.
@@ -133,7 +130,7 @@ jobs:
 
 | input | required | default | description |
 | --- | --- | --- | --- |
-| `ledgerful-version` | no | `v0.2.20` | pinned engine release version |
+| `ledgerful-version` | no | `v0.2.26` | pinned engine release version |
 | `ledgerful-checksum` | yes | - | SHA-256 of the release archive (.tar.gz/.zip) for the runner OS/arch; required in Workflow A and declared `required: true` in `action.yml` (it is not used by Workflow B) |
 | `github-token` | no | `${{ github.token }}` | token used to authenticate the release download in Workflow A and to post the comment / check-run in Workflow B |
 | `report-path` | no | `ledgerful-pr-report.json` | where Workflow A writes the JSON report; also surfaced as the `report-path` output |
@@ -189,7 +186,7 @@ tool-cache directory for the pinned version. `src/download.ts` caches as
 `actions/checkout` defaults to `fetch-depth: 1` (tip only) — the pinned checkout in the snippet above
 is no different, which is why it sets `fetch-depth: 0`. Without the base commit in the
 runner's object DB, `ledgerful scan --pr <base>...<head>` can't compute the diff and the engine
-emits a clear, actionable error: *"base commit not found — set `fetch-depth: 0`."* The README
+emits a clear, actionable error: *"base commit '…' is not present in the local clone"*, with the fix (`fetch-depth: 0`). The README
 snippet above already sets it. Do not remove it.
 
 ## Output schema
@@ -235,7 +232,7 @@ This Action accepts **`schemaVersion` 1 or 2** (mixed Workflow A/B rollouts duri
   capped `flows`, honesty `notes`). Absent key remains valid (older engines). When present, the
   Action **fail-closes** via `validateAffectedFlows` and renders a sticky **Affected flows** section
   after Test gaps. Status vocabulary:
-  `available` \| `empty_map` \| `missing_table` \| `no_change_seeds` \| `unavailable`.
+  `available` \| `incomplete` \| `empty_map` \| `missing_table` \| `no_change_seeds` \| `unavailable`.
   Match kinds: `handler_symbol` \| `handler_impl_file` \| `route_file` \| `blast_symbol` \|
   `blast_file`. Blast-mediated rows may carry SCREAMING_SNAKE `confidenceClass`. This is **not**
   CRG execution-path / distributed-trace flows; CI without a local index typically shows
@@ -259,7 +256,7 @@ diff + pinned engine version.
 - A hosted service / GitHub App (that's the hosted tier). Posting to non-GitHub forges (GitLab/Gitea
   later). Policy *enforcement* / fail-the-build gating (that's a separate policy engine — this
   Action *reports*; optional `fail-on` can fail the Action **job** only, never the check-run
-  conclusion). Any engine network code.
+  conclusion). Any engine network call.
 
 ## License
 

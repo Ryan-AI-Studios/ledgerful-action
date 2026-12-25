@@ -286,6 +286,7 @@ function sortAffectedFlows(flows: AffectedFlowEntry[]): AffectedFlowEntry[] {
  * Honesty rules:
  * - Registered `api_routes` only — not CRG execution-path or distributed-trace flows.
  * - `available` + flowCount == 0 → no registered HTTP flows touched.
+ * - `incomplete` → the flows that were found, and that some may be missing.
  * - Non-available statuses → honest one-liners (not merge blockers).
  * - `unavailable` is the CI index-free default, not a merge block.
  */
@@ -299,8 +300,9 @@ function renderAffectedFlowsSection(
   let section = `### Affected flows\n\n`;
 
   switch (flows.status) {
-    case "available": {
-      section += `**Status:** available · flows ${String(flows.flowCount)}`;
+    case "available":
+    case "incomplete": {
+      section += `**Status:** ${flows.status} · flows ${String(flows.flowCount)}`;
       if (flows.flowCapped) {
         section += ` (list capped; total ${String(flows.flowTotal)})`;
       }
@@ -319,7 +321,13 @@ function renderAffectedFlowsSection(
         section += "\n";
       } else {
         section +=
-          "No registered HTTP flows touched by this change set\n\n";
+          flows.status === "incomplete"
+            ? "No registered HTTP flows found so far\n\n"
+            : "No registered HTTP flows touched by this change set\n\n";
+      }
+      if (flows.status === "incomplete") {
+        section +=
+          "The index may be missing routes, so this list may not be complete. Not a merge block.\n\n";
       }
       break;
     }

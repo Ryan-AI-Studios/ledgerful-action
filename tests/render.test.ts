@@ -478,6 +478,33 @@ describe("renderSummary affectedFlows section (0118)", () => {
     expect(body.toLowerCase()).not.toContain("crg execution-path flows:");
   });
 
+  it("shows the flows of an incomplete map and says some may be missing", () => {
+    const flow = {
+      method: "GET",
+      pathPattern: "/items",
+      framework: "axum",
+      matchKind: "route_file" as const,
+    };
+    const incomplete = (flows: (typeof flow)[]) =>
+      renderSummary(
+        reportWithFlows({
+          status: "incomplete",
+          flowCount: flows.length,
+          flowCapped: false,
+          flowTotal: flows.length,
+          flows,
+          notes: [],
+        }),
+      );
+    const withFlow = incomplete([flow]);
+    expect(withFlow).toContain("**Status:** incomplete · flows 1");
+    expect(withFlow).toContain("/items");
+    expect(withFlow).toContain("may not be complete");
+    const empty = incomplete([]);
+    expect(empty).toContain("may not be complete");
+    expect(empty).not.toContain("No registered HTTP flows touched");
+  });
+
   it("renders honest one-liners for each non-available status", () => {
     const cases: Array<{
       status: NonNullable<PrScanReport["affectedFlows"]>["status"];

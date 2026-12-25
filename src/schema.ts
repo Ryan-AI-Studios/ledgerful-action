@@ -93,6 +93,7 @@ export interface TestGapsReport {
  */
 export type AffectedFlowsStatus =
   | "available"
+  | "incomplete"
   | "empty_map"
   | "missing_table"
   | "no_change_seeds"
@@ -168,6 +169,7 @@ const UNMAPPED_MAPPING_KINDS = new Set<string>(["none"]);
 const MAPPED_MAPPING_KINDS = new Set<string>(["symbol", "file"]);
 const AFFECTED_FLOWS_STATUSES = new Set<string>([
   "available",
+  "incomplete",
   "empty_map",
   "missing_table",
   "no_change_seeds",
@@ -543,7 +545,7 @@ export function validateAffectedFlows(
     !AFFECTED_FLOWS_STATUSES.has(flowsReport.status)
   ) {
     throw new Error(
-      "Invalid PR scan report: affectedFlows.status must be available, empty_map, missing_table, no_change_seeds, or unavailable.",
+      "Invalid PR scan report: affectedFlows.status must be available, incomplete, empty_map, missing_table, no_change_seeds, or unavailable.",
     );
   }
 

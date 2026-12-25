@@ -6,8 +6,8 @@ service. Your code and token never leave your runner.
 
 > **Same engine in your runner, no server.** This Action downloads a checksum-pinned Ledgerful
 > release, runs `ledgerful scan --pr <base>...<head> --format json` **offline** in the runner, and
-> posts a summary via `GITHUB_TOKEN`. The engine has no network code — the network call lives in
-> this Action wrapper, never in the binary. That is why the surface can be "the same engine you
+> posts a summary via `GITHUB_TOKEN`. The engine runs with its network access switched off
+> (`LEDGERFUL_NO_NETWORK=1`); only this Action wrapper makes network calls. That is why the surface can be "the same engine you
 > run locally."
 >
 > **Workflow A token note:** Workflow A may receive a read-only `GITHUB_TOKEN` (the default
@@ -186,7 +186,7 @@ tool-cache directory for the pinned version. `src/download.ts` caches as
 `actions/checkout` defaults to `fetch-depth: 1` (tip only) — the pinned checkout in the snippet above
 is no different, which is why it sets `fetch-depth: 0`. Without the base commit in the
 runner's object DB, `ledgerful scan --pr <base>...<head>` can't compute the diff and the engine
-emits a clear, actionable error: *"base commit not found — set `fetch-depth: 0`."* The README
+emits a clear, actionable error: *"base commit '…' is not present in the local clone"*, with the fix (`fetch-depth: 0`). The README
 snippet above already sets it. Do not remove it.
 
 ## Output schema
@@ -232,7 +232,7 @@ This Action accepts **`schemaVersion` 1 or 2** (mixed Workflow A/B rollouts duri
   capped `flows`, honesty `notes`). Absent key remains valid (older engines). When present, the
   Action **fail-closes** via `validateAffectedFlows` and renders a sticky **Affected flows** section
   after Test gaps. Status vocabulary:
-  `available` \| `empty_map` \| `missing_table` \| `no_change_seeds` \| `unavailable`.
+  `available` \| `incomplete` \| `empty_map` \| `missing_table` \| `no_change_seeds` \| `unavailable`.
   Match kinds: `handler_symbol` \| `handler_impl_file` \| `route_file` \| `blast_symbol` \|
   `blast_file`. Blast-mediated rows may carry SCREAMING_SNAKE `confidenceClass`. This is **not**
   CRG execution-path / distributed-trace flows; CI without a local index typically shows
@@ -256,7 +256,7 @@ diff + pinned engine version.
 - A hosted service / GitHub App (that's the hosted tier). Posting to non-GitHub forges (GitLab/Gitea
   later). Policy *enforcement* / fail-the-build gating (that's a separate policy engine — this
   Action *reports*; optional `fail-on` can fail the Action **job** only, never the check-run
-  conclusion). Any engine network code.
+  conclusion). Any engine network call.
 
 ## License
 

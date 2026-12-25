@@ -787,6 +787,7 @@ describe("validateAffectedFlows", () => {
   it("accepts each known status with empty flows", () => {
     for (const status of [
       "available",
+      "incomplete",
       "empty_map",
       "missing_table",
       "no_change_seeds",

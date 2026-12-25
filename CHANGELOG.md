@@ -6,7 +6,12 @@
 
 - **Default engine v0.2.26:** `action.yml`, the README example, `workflows/ledgerful-pr-scan.yml`
   and the CI smoke scan use the published **v0.2.26** with its Linux gnu checksum
-  `215445978824f1a56a68de7128afd513a2e593e7e743174b8e6dd2429ffb47b5`.
+  `215445978824f1a56a68de7128afd513a2e593e7e743174b8e6dd2429ffb47b5`. If you set only
+  `ledgerful-checksum`, set the new checksum too, or set `ledgerful-version` to the release you
+  want; otherwise the job stops because the checksum does not match.
+- **`affectedFlows.status: "incomplete"`:** engine v0.2.26 can send this new value when its index
+  may be missing routes. The report is accepted, and the comment shows the flows that were found
+  and says that some may be missing.
 
 - **Current Action SHA in examples (v0.2.20):** README Workflow A/B samples and both reusable
   workflows now pin `Ryan-AI-Studios/ledgerful-action@b3c17207f6dbb0e90e02f8398c240f41a20e1add`

@@ -59,9 +59,9 @@ jobs:
         # https://github.com/Ryan-AI-Studios/ledgerful-action (main).
         uses: Ryan-AI-Studios/ledgerful-action@d8edf2bb3ab8e06d8a2b9d5c95e19298f0a30ae8
         with:
-          ledgerful-version: v0.2.20
-          # checksum for ledgerful-x86_64-unknown-linux-gnu.tar.gz (v0.2.20); substitute for other OS/arch
-          ledgerful-checksum: f37bb0dc5309fa521a19393df8c830b2e502c5f89b392b7c2ef2a629e462ab39
+          ledgerful-version: v0.2.26
+          # checksum for ledgerful-x86_64-unknown-linux-gnu.tar.gz (v0.2.26); substitute for other OS/arch
+          ledgerful-checksum: 215445978824f1a56a68de7128afd513a2e593e7e743174b8e6dd2429ffb47b5
           # The engine always runs offline: src/run.ts sets
           # LEDGERFUL_NO_NETWORK=1 on the child process. Do not add it here -
           # a step-level env only reaches the Action's own Node process.
@@ -119,12 +119,9 @@ jobs:
 > **full 40-char commit SHA** (`@<40-char-sha>`) - there is no mutable release tag yet. Take the
 > SHA from https://github.com/Ryan-AI-Studios/ledgerful-action (main) of the commit you want.
 
-> **Every line in the Workflow A example is verified, not illustrative.** Rechecked on 2026-12-07:
-> `b3c1720` is the `v0.2.20` default-engine pin and is an ancestor of `main`; the
-> `ledgerful-checksum` value equals the published `ledgerful-x86_64-unknown-linux-gnu.tar.gz.sha256`
-> for that release; `actions/checkout` is pinned with `fetch-depth: 0`, which `scan --pr` requires;
-> and the scan step takes **no `env:` block** because the engine's offline mode is set by the Action
-> itself, not by the caller.
+> Checked on 2026-12-24: the `ledgerful-checksum` in the example is the published checksum of
+> `ledgerful-x86_64-unknown-linux-gnu.tar.gz` for `v0.2.26`. `scan --pr` needs `fetch-depth: 0`. The
+> scan step needs no `env:` block, because the Action itself runs the engine offline.
 
 > Workflow B runs in the **base-repo context** with a write token and **never executes PR code.**
 > Workflow A is read-only and receives no secrets. Fork PRs get no secrets and no write token.
@@ -133,7 +130,7 @@ jobs:
 
 | input | required | default | description |
 | --- | --- | --- | --- |
-| `ledgerful-version` | no | `v0.2.20` | pinned engine release version |
+| `ledgerful-version` | no | `v0.2.26` | pinned engine release version |
 | `ledgerful-checksum` | yes | - | SHA-256 of the release archive (.tar.gz/.zip) for the runner OS/arch; required in Workflow A and declared `required: true` in `action.yml` (it is not used by Workflow B) |
 | `github-token` | no | `${{ github.token }}` | token used to authenticate the release download in Workflow A and to post the comment / check-run in Workflow B |
 | `report-path` | no | `ledgerful-pr-report.json` | where Workflow A writes the JSON report; also surfaced as the `report-path` output |

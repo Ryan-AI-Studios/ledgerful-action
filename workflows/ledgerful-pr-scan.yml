@@ -8,9 +8,9 @@
 # IMPORTANT: actions/checkout MUST use fetch-depth: 0 (default 1 omits the base commit,
 # so `ledgerful scan --pr <base>...<head>` can't compute the diff).
 #
-# The checksum below is for ledgerful-x86_64-unknown-linux-gnu.tar.gz from v0.2.20
+# The checksum below is for ledgerful-x86_64-unknown-linux-gnu.tar.gz from v0.2.26
 # (published .sha256 sidecar). For other runners, substitute the matching checksum:
-# https://github.com/Ryan-AI-Studios/Ledgerful/releases/tag/v0.2.20
+# https://github.com/Ryan-AI-Studios/Ledgerful/releases/tag/v0.2.26
 
 name: Ledgerful PR Scan
 
@@ -38,8 +38,8 @@ jobs:
         # https://github.com/Ryan-AI-Studios/ledgerful-action (main).
         uses: Ryan-AI-Studios/ledgerful-action@d8edf2bb3ab8e06d8a2b9d5c95e19298f0a30ae8
         with:
-          ledgerful-version: v0.2.20
-          ledgerful-checksum: f37bb0dc5309fa521a19393df8c830b2e502c5f89b392b7c2ef2a629e462ab39
+          ledgerful-version: v0.2.26
+          ledgerful-checksum: 215445978824f1a56a68de7128afd513a2e593e7e743174b8e6dd2429ffb47b5
         env:
           LEDGERFUL_NO_NETWORK: "1"
 

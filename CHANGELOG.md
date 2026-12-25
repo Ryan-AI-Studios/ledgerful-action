@@ -4,6 +4,10 @@
 
 ### Changed
 
+- **Default engine v0.2.26:** `action.yml`, the README example, `workflows/ledgerful-pr-scan.yml`
+  and the CI smoke scan use the published **v0.2.26** with its Linux gnu checksum
+  `215445978824f1a56a68de7128afd513a2e593e7e743174b8e6dd2429ffb47b5`.
+
 - **Current Action SHA in examples (v0.2.20):** README Workflow A/B samples and both reusable
   workflows now pin `Ryan-AI-Studios/ledgerful-action@b3c17207f6dbb0e90e02f8398c240f41a20e1add`
   (the v0.2.20 default-pin merge), so copy-pasted examples get the v0.2.20 default.

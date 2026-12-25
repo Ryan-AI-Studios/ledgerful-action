@@ -12,6 +12,9 @@
 - **`affectedFlows.status: "incomplete"`:** engine v0.2.26 can send this new value when its index
   may be missing routes. The report is accepted, and the comment shows the flows that were found
   and says that some may be missing.
+- **Current Action SHA in examples (v0.2.26):** the README samples and both reusable workflows pin
+  `Ryan-AI-Studios/ledgerful-action@7f58755c2f71527fd8f53c8af955c0f16d4da3c4`, the merge that moved
+  the default to v0.2.26.
 
 - **Current Action SHA in examples (v0.2.20):** README Workflow A/B samples and both reusable
   workflows now pin `Ryan-AI-Studios/ledgerful-action@b3c17207f6dbb0e90e02f8398c240f41a20e1add`

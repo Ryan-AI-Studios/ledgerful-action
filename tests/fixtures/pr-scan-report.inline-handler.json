@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-31T19:56:32.138661300+00:00",
+  "baseRef": "HEAD~1",
+  "headRef": "HEAD",
+  "headHash": "f90f4eda1211d8d93217cc0abab19a546305bd9f",
+  "branchName": "master",
+  "treeClean": false,
+  "changeCount": 1,
+  "scopeNote": "selected range is nonempty; treeClean is range emptiness, not working-tree dirtiness",
+  "changes": [
+    {
+      "path": "src/price.js",
+      "changeType": "modified",
+      "churn": 2,
+      "lastCommitAt": "2026-12-31T19:56:08+00:00",
+      "isSensitive": false
+    }
+  ],
+  "riskLevel": "low",
+  "riskReasons": [],
+  "analysisWarnings": [],
+  "historyWindowCommits": 2,
+  "historyTruncated": false,
+  "testGaps": {
+    "status": "empty_mapping",
+    "sourceSeedCount": 1,
+    "mappedCount": 0,
+    "fileMappedCount": 0,
+    "unmappedCount": 0,
+    "unmappedCapped": false,
+    "unmappedTotal": 0,
+    "unmapped": [],
+    "mappedSample": [],
+    "notes": [
+      "LCOV COVERAGE mapping kind does not currently persist (DDL NOT NULL on test_symbol_id)",
+      "Structural test_mapping and FILE_USE links only (IMPORT/NAMING_CONVENTION/SAME_FILE/MODULE/FILE_USE); not line coverage"
+    ]
+  },
+  "affectedFlows": {
+    "status": "available",
+    "flowCount": 1,
+    "flowCapped": false,
+    "flowTotal": 1,
+    "flows": [
+      {
+        "method": "POST",
+        "pathPattern": "/pay",
+        "handlerSymbolName": "anonymous",
+        "handlerFile": "app.js",
+        "framework": "express",
+        "matchKind": "inline_handler",
+        "routeConfidence": 0.5,
+        "evidence": "call_expr:price()"
+      }
+    ],
+    "notes": [
+      "Registered HTTP routes only (api_routes); not distributed traces or CRG-style call-chain flows."
+    ]
+  }
+}

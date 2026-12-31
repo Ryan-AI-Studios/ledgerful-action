@@ -26,7 +26,7 @@ jobs:
       - run: npm test
 
   # Smoke-scan: end-to-end test that the Action downloads, verifies, and runs the real
-  # engine binary against this PR's diff. Pins published Latest v0.2.26 + Linux gnu
+  # engine binary against this PR's diff. Pins published Latest v0.2.28 + Linux gnu
   # sidecar first field; scan --pr exists on this engine. Blocking. Checksum is the
   # sidecar first field directly — no vars fallback (unknown vars value is a drift trap).
   smoke-scan:
@@ -46,7 +46,7 @@ jobs:
       - name: Run Ledgerful PR scan (smoke)
         uses: ./
         with:
-          ledgerful-version: v0.2.26
-          ledgerful-checksum: 215445978824f1a56a68de7128afd513a2e593e7e743174b8e6dd2429ffb47b5
+          ledgerful-version: v0.2.28
+          ledgerful-checksum: 8f5a5d7d32d008969bfca9736c43cdd4bf0755a69ccbb4304905a3f04a16f991
         env:
           LEDGERFUL_NO_NETWORK: "1"

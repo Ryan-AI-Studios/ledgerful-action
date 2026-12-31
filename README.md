@@ -59,9 +59,9 @@ jobs:
         # https://github.com/Ryan-AI-Studios/ledgerful-action (main).
         uses: Ryan-AI-Studios/ledgerful-action@7f58755c2f71527fd8f53c8af955c0f16d4da3c4
         with:
-          ledgerful-version: v0.2.26
-          # checksum for ledgerful-x86_64-unknown-linux-gnu.tar.gz (v0.2.26); substitute for other OS/arch
-          ledgerful-checksum: 215445978824f1a56a68de7128afd513a2e593e7e743174b8e6dd2429ffb47b5
+          ledgerful-version: v0.2.28
+          # checksum for ledgerful-x86_64-unknown-linux-gnu.tar.gz (v0.2.28); substitute for other OS/arch
+          ledgerful-checksum: 8f5a5d7d32d008969bfca9736c43cdd4bf0755a69ccbb4304905a3f04a16f991
           # The engine always runs offline: src/run.ts sets
           # LEDGERFUL_NO_NETWORK=1 on the child process. Do not add it here -
           # a step-level env only reaches the Action's own Node process.
@@ -119,8 +119,8 @@ jobs:
 > **full 40-char commit SHA** (`@<40-char-sha>`) - there is no mutable release tag yet. Take the
 > SHA from https://github.com/Ryan-AI-Studios/ledgerful-action (main) of the commit you want.
 
-> Checked on 2026-12-24: the `ledgerful-checksum` in the example is the published checksum of
-> `ledgerful-x86_64-unknown-linux-gnu.tar.gz` for `v0.2.26`. `scan --pr` needs `fetch-depth: 0`. The
+> Checked on 2026-12-31: the `ledgerful-checksum` in the example is the checksum of
+> `ledgerful-x86_64-unknown-linux-gnu.tar.gz` for `v0.2.28`. `scan --pr` needs `fetch-depth: 0`. The
 > scan step needs no `env:` block, because the Action itself runs the engine offline.
 
 > Workflow B runs in the **base-repo context** with a write token and **never executes PR code.**
@@ -130,7 +130,7 @@ jobs:
 
 | input | required | default | description |
 | --- | --- | --- | --- |
-| `ledgerful-version` | no | `v0.2.26` | pinned engine release version |
+| `ledgerful-version` | no | `v0.2.28` | pinned engine release version |
 | `ledgerful-checksum` | yes | - | SHA-256 of the release archive (.tar.gz/.zip) for the runner OS/arch; required in Workflow A and declared `required: true` in `action.yml` (it is not used by Workflow B) |
 | `github-token` | no | `${{ github.token }}` | token used to authenticate the release download in Workflow A and to post the comment / check-run in Workflow B |
 | `report-path` | no | `ledgerful-pr-report.json` | where Workflow A writes the JSON report; also surfaced as the `report-path` output |
@@ -215,7 +215,8 @@ This Action accepts **`schemaVersion` 1 or 2** (mixed Workflow A/B rollouts duri
 - **`headHash` / `branchName`:** optional. On detached HEAD (typical `pull_request` checkout) the engine
   may omit them or historically emit `null`; the Action accepts string, `null`, or absent and never
   prints the word `null` into comments.
-- **`analysisWarnings`:** reserved (engine currently always emits `[]`); not a live signal.
+- **`analysisWarnings`:** usually `[]`. Newer engines can send one sentence here when the call
+  graph was built at another commit. The comment and the check-run show it as **Warnings**.
 - **Schema v2 (optional fields):** per change — `oldPath`, `churn`, `lastCommitAt`, `isSensitive`;
   report-level — `historyWindowCommits`, `historyTruncated`. When present, the PR comment may include
   a size-capped “Most-churned files” section. Comment bodies and check-run text are bounded under
@@ -233,8 +234,11 @@ This Action accepts **`schemaVersion` 1 or 2** (mixed Workflow A/B rollouts duri
   Action **fail-closes** via `validateAffectedFlows` and renders a sticky **Affected flows** section
   after Test gaps. Status vocabulary:
   `available` \| `incomplete` \| `empty_map` \| `missing_table` \| `no_change_seeds` \| `unavailable`.
-  Match kinds: `handler_symbol` \| `handler_impl_file` \| `route_file` \| `blast_symbol` \|
-  `blast_file`. Blast-mediated rows may carry SCREAMING_SNAKE `confidenceClass`. This is **not**
+  Match kinds, best first: `handler_symbol` \| `handler_impl_file` \| `route_file` \|
+  `blast_symbol` \| `inline_handler` \| `blast_file`. `inline_handler` is a handler written in
+  place in the route registration. `blast_symbol`, `inline_handler` and `blast_file` rows may carry
+  SCREAMING_SNAKE `confidenceClass`. A row may carry `mountPrefix` (newer engines only). The
+  comment then shows the whole address: the prefix, then the path. This is **not**
   CRG execution-path / distributed-trace flows; CI without a local index typically shows
   `unavailable` (honest default, not a merge failure). Visible sticky rows are capped at **15**.
 

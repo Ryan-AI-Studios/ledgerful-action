@@ -4,6 +4,17 @@
 
 ### Changed
 
+- **Default engine v0.2.28:** `action.yml`, the README example, `workflows/ledgerful-pr-scan.yml`
+  and the CI smoke scan use **v0.2.28** with its Linux gnu checksum
+  `8f5a5d7d32d008969bfca9736c43cdd4bf0755a69ccbb4304905a3f04a16f991`. If you set only
+  `ledgerful-checksum`, set the new checksum too, or set `ledgerful-version` to the release you
+  want. Otherwise the job stops because the checksum does not match.
+- **New flow rows of the next engine release:** the match kind `inline_handler` is accepted. Before,
+  such a report failed the whole check. A row may carry `mountPrefix`, and the comment then shows
+  the whole address. An `analysisWarnings` sentence is shown as **Warnings**.
+- **Routes with an empty path:** a changed route such as `@router.get("")` of FastAPI no longer
+  fails the check. Before, the Action refused the report of every engine that lists it.
+
 - **Default engine v0.2.26:** `action.yml`, the README example, `workflows/ledgerful-pr-scan.yml`
   and the CI smoke scan use the published **v0.2.26** with its Linux gnu checksum
   `215445978824f1a56a68de7128afd513a2e593e7e743174b8e6dd2429ffb47b5`. If you set only

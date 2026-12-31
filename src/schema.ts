@@ -102,18 +102,19 @@ export type AffectedFlowsStatus =
 /**
  * How a registered route was matched to the change set.
  * Priority (strongest first): handler_symbol → handler_impl_file → route_file
- * → blast_symbol → blast_file.
+ * → blast_symbol → inline_handler → blast_file.
  */
 export type AffectedFlowMatchKind =
   | "handler_symbol"
   | "handler_impl_file"
   | "route_file"
   | "blast_symbol"
+  | "inline_handler"
   | "blast_file";
 
 /**
  * Blast-edge confidence class (0117 SCREAMING_SNAKE).
- * Present only on blast-mediated flow matches.
+ * Present only on blast-mediated and inline_handler flow matches, and not on all of those.
  */
 export type AffectedFlowConfidenceClass =
   | "SCIP_BOUND"
@@ -126,13 +127,16 @@ export type AffectedFlowConfidenceClass =
 /** One affected registered HTTP flow (api_routes hit). */
 export interface AffectedFlowEntry {
   method: string;
+  /** Can be empty: the address is then that of the router. */
   pathPattern: string;
+  /** Where the router with this path is mounted. Absent for older engines. */
+  mountPrefix?: string;
   handlerSymbolName?: string;
   handlerFile?: string;
   framework: string;
   matchKind: AffectedFlowMatchKind;
   routeConfidence?: number;
-  /** SCREAMING_SNAKE; only blast-mediated matches. */
+  /** SCREAMING_SNAKE; only blast_symbol, inline_handler and blast_file rows. */
   confidenceClass?: AffectedFlowConfidenceClass;
   evidence?: string;
 }
@@ -180,6 +184,7 @@ const AFFECTED_FLOW_MATCH_KINDS = new Set<string>([
   "handler_impl_file",
   "route_file",
   "blast_symbol",
+  "inline_handler",
   "blast_file",
 ]);
 const AFFECTED_FLOW_CONFIDENCE_CLASSES = new Set<string>([
@@ -213,8 +218,9 @@ export interface PrScanReport {
   riskLevel: RiskLevel;
   riskReasons: string[];
   /**
-   * Reserved — engine currently always emits `[]`; do not treat as a live signal.
-   * Required for compat with current engine JSON (missing key fails closed).
+   * Warnings about the analysis itself. Newer engines can send one sentence
+   * here: the call graph was built at another commit. Usually `[]`.
+   * Required: a missing key fails closed.
    */
   analysisWarnings: string[];
   /** Set by Workflow A from pull_request.number; optional for older reports. */
@@ -599,11 +605,22 @@ function validateAffectedFlowEntry(entry: unknown): void {
   }
   const obj = entry as Record<string, unknown>;
   assertBoundedStringField(obj, "method", "affectedFlows.flows[].method");
-  assertBoundedStringField(
-    obj,
-    "pathPattern",
-    "affectedFlows.flows[].pathPattern",
-  );
+  if (obj.mountPrefix !== undefined) {
+    assertBoundedStringField(
+      obj,
+      "mountPrefix",
+      "affectedFlows.flows[].mountPrefix",
+    );
+  }
+  // Empty for a route such as `@router.get("")` of FastAPI: its address is the
+  // prefix of its router, and the engine does not always know that.
+  if (obj.pathPattern !== "") {
+    assertBoundedStringField(
+      obj,
+      "pathPattern",
+      "affectedFlows.flows[].pathPattern",
+    );
+  }
   assertBoundedStringField(obj, "framework", "affectedFlows.flows[].framework");
 
   if (
@@ -611,7 +628,7 @@ function validateAffectedFlowEntry(entry: unknown): void {
     !AFFECTED_FLOW_MATCH_KINDS.has(obj.matchKind)
   ) {
     throw new Error(
-      "Invalid PR scan report: affectedFlows.flows[].matchKind must be handler_symbol, handler_impl_file, route_file, blast_symbol, or blast_file.",
+      "Invalid PR scan report: affectedFlows.flows[].matchKind must be handler_symbol, handler_impl_file, route_file, blast_symbol, inline_handler, or blast_file.",
     );
   }
 
@@ -640,14 +657,15 @@ function validateAffectedFlowEntry(entry: unknown): void {
     }
   }
   if (obj.confidenceClass !== undefined) {
-    // Contract: confidenceClass is blast-mediated only (blast_symbol / blast_file).
-    // Engine producer omits on direct kinds; reject when present on non-blast kinds.
+    // Contract: only blast_symbol, inline_handler and blast_file rows may carry it.
+    // The engine omits it on direct kinds; reject it there.
     if (
       obj.matchKind !== "blast_symbol" &&
+      obj.matchKind !== "inline_handler" &&
       obj.matchKind !== "blast_file"
     ) {
       throw new Error(
-        "Invalid PR scan report: affectedFlows.flows[].confidenceClass is only allowed when matchKind is blast_symbol or blast_file.",
+        "Invalid PR scan report: affectedFlows.flows[].confidenceClass is only allowed when matchKind is blast_symbol, inline_handler, or blast_file.",
       );
     }
     if (

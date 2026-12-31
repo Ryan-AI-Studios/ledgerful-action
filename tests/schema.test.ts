@@ -1033,3 +1033,54 @@ describe("validateAffectedFlows", () => {
     }
   });
 });
+
+describe("inline_handler, mountPrefix and analysisWarnings (0894)", () => {
+  function withRow(row: Record<string, unknown>): Record<string, unknown> {
+    return validAffectedFlows({
+      flows: [
+        { method: "GET", pathPattern: "/a", framework: "express", matchKind: "route_file", ...row },
+      ],
+    });
+  }
+
+  it("accepts inline_handler with and without confidenceClass", () => {
+    expect(() => {
+      validateAffectedFlows(withRow({ matchKind: "inline_handler" }));
+    }).not.toThrow();
+    expect(() => {
+      validateAffectedFlows(withRow({ matchKind: "inline_handler", confidenceClass: "RESOLVED" }));
+    }).not.toThrow();
+    expect(() => {
+      validateAffectedFlows(withRow({ matchKind: "inline_handler", confidenceClass: "high" }));
+    }).toThrow(/confidenceClass must be/);
+  });
+
+  it("still refuses unknown match kinds", () => {
+    expect(() => {
+      validateAffectedFlows(withRow({ matchKind: "inline_file" }));
+    }).toThrow(/matchKind must be/);
+  });
+
+  it("accepts mountPrefix, and an empty path with and without it", () => {
+    expect(() => {
+      validateAffectedFlows(withRow({ mountPrefix: "/orders" }));
+    }).not.toThrow();
+    expect(() => {
+      validateAffectedFlows(withRow({ mountPrefix: "/orders", pathPattern: "" }));
+    }).not.toThrow();
+    expect(() => {
+      validateAffectedFlows(withRow({ pathPattern: "" }));
+    }).not.toThrow();
+    expect(() => {
+      validateAffectedFlows(withRow({ mountPrefix: "/orders", pathPattern: 1 }));
+    }).toThrow(/pathPattern/);
+  });
+
+  it("refuses a mountPrefix that is not a bounded string", () => {
+    for (const mountPrefix of [1, null, ["/a"], "", "a".repeat(4097)]) {
+      expect(() => {
+        validateAffectedFlows(withRow({ mountPrefix }));
+      }).toThrow(/flows\[\]\.mountPrefix/);
+    }
+  });
+});

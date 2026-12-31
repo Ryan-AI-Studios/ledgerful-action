@@ -14,6 +14,11 @@
   the whole address. An `analysisWarnings` sentence is shown as **Warnings**.
 - **Routes with an empty path:** a changed route such as `@router.get("")` of FastAPI no longer
   fails the check. Before, the Action refused the report of every engine that lists it.
+- **Current Action SHA in examples (v0.2.28):** the README samples and both reusable workflows pin
+  `Ryan-AI-Studios/ledgerful-action@23e76df363120e304d9d7f9b726960d49a7055d5`, the merge with
+  the three changes above.
+- **Development tools:** `minimatch` 11.0.31, which closes a moderate notice about slow patterns. It is
+  used by the lint only and is not in `dist/`.
 
 - **Default engine v0.2.26:** `action.yml`, the README example, `workflows/ledgerful-pr-scan.yml`
   and the CI smoke scan use the published **v0.2.26** with its Linux gnu checksum

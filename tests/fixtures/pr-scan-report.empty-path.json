@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-31T20:03:31.593684700+00:00",
+  "baseRef": "HEAD~1",
+  "headRef": "HEAD",
+  "headHash": "f02b34cf2bbccf62d73b72566f2cbcd2b7781005",
+  "branchName": "master",
+  "treeClean": false,
+  "changeCount": 1,
+  "scopeNote": "selected range is nonempty; treeClean is range emptiness, not working-tree dirtiness",
+  "changes": [
+    {
+      "path": "items.py",
+      "changeType": "modified",
+      "churn": 2,
+      "lastCommitAt": "2026-12-31T20:03:31+00:00",
+      "isSensitive": false
+    }
+  ],
+  "riskLevel": "low",
+  "riskReasons": [],
+  "analysisWarnings": [],
+  "historyWindowCommits": 2,
+  "historyTruncated": false,
+  "testGaps": {
+    "status": "empty_mapping",
+    "sourceSeedCount": 1,
+    "mappedCount": 0,
+    "fileMappedCount": 0,
+    "unmappedCount": 0,
+    "unmappedCapped": false,
+    "unmappedTotal": 0,
+    "unmapped": [],
+    "mappedSample": [],
+    "notes": [
+      "LCOV COVERAGE mapping kind does not currently persist (DDL NOT NULL on test_symbol_id)",
+      "Structural test_mapping and FILE_USE links only (IMPORT/NAMING_CONVENTION/SAME_FILE/MODULE/FILE_USE); not line coverage"
+    ]
+  },
+  "affectedFlows": {
+    "status": "available",
+    "flowCount": 1,
+    "flowCapped": false,
+    "flowTotal": 1,
+    "flows": [
+      {
+        "method": "GET",
+        "pathPattern": "",
+        "handlerSymbolName": "items",
+        "handlerFile": "items.py",
+        "framework": "fastapi",
+        "matchKind": "handler_impl_file",
+        "routeConfidence": 1.0,
+        "evidence": "@router.get(\"\") on items"
+      }
+    ],
+    "notes": [
+      "Registered HTTP routes only (api_routes); not distributed traces or CRG-style call-chain flows."
+    ]
+  }
+}

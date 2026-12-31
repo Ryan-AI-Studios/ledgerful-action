@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import sample from "./fixtures/pr-scan-report.sample.json";
 import adversarial from "./fixtures/adversarial-pr/report.json";
 import liveCi from "./fixtures/live/pr-scan-report.ci.json";
+import inlineHandler from "./fixtures/pr-scan-report.inline-handler.json";
+import emptyPath from "./fixtures/pr-scan-report.empty-path.json";
 import {
   renderCheckRunSummary,
   renderCheckRunTitle,
@@ -781,5 +783,110 @@ describe("renderCheckRunTitle", () => {
     expect(renderCheckRunTitle(sampleReport)).toBe(
       "Ledgerful risk: medium (4 changes)",
     );
+  });
+});
+
+describe("inline_handler, mountPrefix and analysisWarnings (0894)", () => {
+  type Flow = NonNullable<PrScanReport["affectedFlows"]>["flows"][number];
+
+  function row(overrides: Partial<Flow>): Flow {
+    return {
+      method: "GET",
+      pathPattern: "/x",
+      framework: "express",
+      matchKind: "route_file",
+      ...overrides,
+    };
+  }
+
+  function rowLines(flows: Flow[]): string[] {
+    const body = renderSummary({
+      ...sampleReport,
+      affectedFlows: {
+        status: "available",
+        flowCount: flows.length,
+        flowCapped: false,
+        flowTotal: flows.length,
+        flows,
+        notes: [],
+      },
+    });
+    return body.split("\n").filter((line) => line.startsWith("- `GET`"));
+  }
+
+  it("accepts and renders a real report with an inline_handler row", () => {
+    const report: unknown = inlineHandler;
+    validateReport(report);
+    expect(renderSummary(report)).toContain(
+      "- `POST` `/pay` · express · inline\\_handler · `anonymous` · `app\\.js`",
+    );
+  });
+
+  it("sorts inline_handler between blast_symbol and blast_file and shows confidenceClass", () => {
+    const lines = rowLines([
+      row({ matchKind: "blast_file", pathPattern: "/a" }),
+      row({ matchKind: "inline_handler", pathPattern: "/c", confidenceClass: "RESOLVED" }),
+      row({ matchKind: "inline_handler", pathPattern: "/b" }),
+      row({ matchKind: "blast_symbol", pathPattern: "/d" }),
+    ]);
+    expect(lines).toEqual([
+      "- `GET` `/d` · express · blast\\_symbol",
+      "- `GET` `/b` · express · inline\\_handler",
+      "- `GET` `/c` · express · inline\\_handler · RESOLVED",
+      "- `GET` `/a` · express · blast\\_file",
+    ]);
+  });
+
+  it.each([
+    ["/orders", "/", "/orders/"],
+    ["/orders//", "/list", "/orders/list"],
+    ["/orders", "list", "/orders/list"],
+    ["/orders/", "", "/orders"],
+    ["/", "/list", "/list"],
+    ["/", "", "/"],
+  ])("joins mountPrefix %j and path %j", (mountPrefix, pathPattern, address) => {
+    expect(rowLines([row({ mountPrefix, pathPattern })])).toEqual([
+      `- \`GET\` \`${address}\` · express · route\\_file`,
+    ]);
+  });
+
+  it("sorts rows with the same path by mountPrefix", () => {
+    const lines = rowLines([
+      row({ mountPrefix: "/b" }),
+      row({ mountPrefix: "/a" }),
+      row({}),
+    ]);
+    expect(lines).toEqual([
+      "- `GET` `/x` · express · route\\_file",
+      "- `GET` `/a/x` · express · route\\_file",
+      "- `GET` `/b/x` · express · route\\_file",
+    ]);
+  });
+
+  it("renders a report without the new fields as before", () => {
+    expect(rowLines([row({ handlerSymbolName: "show", handlerFile: "app" })])).toEqual([
+      "- `GET` `/x` · express · route\\_file · `show` · `app`",
+    ]);
+  });
+
+  it("renders the call graph sentence in the comment and the check-run", () => {
+    const report: PrScanReport = {
+      ...sampleReport,
+      analysisWarnings: [
+        "The call graph was built at 3b9a6827; 4 code files differ at the commit examined, so callers can be missing or out of date. Run ledgerful index --incremental.",
+      ],
+    };
+    const sentence =
+      "The call graph was built at 3b9a6827; 4 code files differ at the commit examined, so callers can be missing or out of date\\. Run ledgerful index \\-\\-incremental\\.";
+    expect(renderSummary(report)).toContain(`**Warnings:** ${sentence}\n`);
+    expect(renderCheckRunSummary(report)).toContain(`Warnings: ${sentence}`);
+  });
+});
+
+describe("a route with an empty path", () => {
+  it("is accepted and shown in words", () => {
+    const report: unknown = emptyPath;
+    validateReport(report);
+    expect(renderSummary(report)).toContain("- `GET` `empty path` · fastapi");
   });
 });

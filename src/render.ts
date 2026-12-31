@@ -49,7 +49,8 @@ const MATCH_KIND_PRIORITY: Record<AffectedFlowMatchKind, number> = {
   handler_impl_file: 2,
   route_file: 3,
   blast_symbol: 4,
-  blast_file: 5,
+  inline_handler: 5,
+  blast_file: 6,
 };
 
 function sortChanges(changes: PrScanChange[]): PrScanChange[] {
@@ -238,12 +239,26 @@ function renderTestGapsSection(gaps: TestGapsReport | undefined): string {
 }
 
 /**
+ * Whole address of a route: the mount prefix without trailing slashes, then the path.
+ */
+function flowAddress(entry: AffectedFlowEntry): string {
+  const path = entry.pathPattern;
+  const mount = optionalString(entry.mountPrefix);
+  // Words for an empty path: empty backticks would not render.
+  if (mount === undefined) return path === "" ? "empty path" : path;
+  const prefix = mount.replace(/\/+$/, "");
+  // A prefix of only slashes with an empty path is the root.
+  if (path === "") return prefix || "/";
+  return path.startsWith("/") ? `${prefix}${path}` : `${prefix}/${path}`;
+}
+
+/**
  * Format one affected-flow line.
- * escapeMarkdown on method, pathPattern, handlerSymbolName, handlerFile, framework.
+ * escapeMarkdown on method, address, handlerSymbolName, handlerFile, framework.
  */
 function formatAffectedFlowEntry(entry: AffectedFlowEntry): string {
   const method = escapeMarkdown(entry.method);
-  const path = escapeMarkdown(entry.pathPattern);
+  const path = escapeMarkdown(flowAddress(entry));
   const framework = escapeMarkdown(entry.framework);
   let line = `- \`${method}\` \`${path}\` · ${framework} · ${escapeMarkdown(entry.matchKind)}`;
   const handler = optionalString(entry.handlerSymbolName);
@@ -261,7 +276,7 @@ function formatAffectedFlowEntry(entry: AffectedFlowEntry): string {
   return line;
 }
 
-/** Deterministic sort: matchKind priority, method, path, framework, handler. */
+/** Deterministic sort: matchKind priority, method, path, mount prefix, framework, handler. */
 function sortAffectedFlows(flows: AffectedFlowEntry[]): AffectedFlowEntry[] {
   return [...flows].sort((a, b) => {
     const byKind =
@@ -271,6 +286,8 @@ function sortAffectedFlows(flows: AffectedFlowEntry[]): AffectedFlowEntry[] {
     if (byMethod !== 0) return byMethod;
     const byPath = a.pathPattern.localeCompare(b.pathPattern);
     if (byPath !== 0) return byPath;
+    const byPrefix = (a.mountPrefix ?? "").localeCompare(b.mountPrefix ?? "");
+    if (byPrefix !== 0) return byPrefix;
     const byFw = a.framework.localeCompare(b.framework);
     if (byFw !== 0) return byFw;
     return (a.handlerSymbolName ?? "").localeCompare(
@@ -381,7 +398,7 @@ export function renderSummary(
     0,
     MAX_RENDER_STRING_ARRAY,
   );
-  // analysisWarnings is reserved (engine emits empty) — still render if present for compat.
+  // Usually empty. Newer engines can warn that the call graph is of another commit.
   const warnings = sortStrings(report.analysisWarnings).slice(
     0,
     MAX_RENDER_STRING_ARRAY,
